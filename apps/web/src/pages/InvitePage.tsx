@@ -50,7 +50,6 @@ export function InvitePage() {
   const wrongAccount = user && user.email.toLowerCase() !== preview.email;
   return (
     <div className="card auth-card">
-      <p className="eyebrow">Invitation</p>
       <h1>Join {preview.workspaceName}</h1>
       <p>
         {preview.invitedByName} invited <strong>{preview.email}</strong> to collaborate as{' '}
