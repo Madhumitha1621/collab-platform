@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
-import { SearchBox } from './components/SearchBox';
+import { TopBar } from './components/TopBar';
 import { AuthPage } from './pages/AuthPage';
 import { DocumentPage } from './pages/DocumentPage';
 import { InvitePage } from './pages/InvitePage';
@@ -31,24 +31,13 @@ function Keyed({ param, children }: { param: string; children: ReactNode }) {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
   return (
     <div className="shell">
-      <header className="topbar">
-        <Link to="/" className="brand">
-          Collab
-        </Link>
-        {user && <SearchBox />}
-        {user && (
-          <div className="topbar-user">
-            <span className="muted">{user.name}</span>
-            <button className="ghost" onClick={() => void logout()}>
-              Log out
-            </button>
-          </div>
-        )}
-      </header>
-      <main className="content">{children}</main>
+      <a className="skip-link" href="#content">
+        Skip to content
+      </a>
+      <TopBar />
+      <main className="content" id="content">{children}</main>
     </div>
   );
 }
