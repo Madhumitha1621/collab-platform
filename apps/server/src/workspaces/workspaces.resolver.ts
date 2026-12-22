@@ -1,6 +1,7 @@
 import { UseGuards } from '@nestjs/common';
 import { Args, Field, ID, InputType, Mutation, Parent, Query, ResolveField, Resolver, Subscription } from '@nestjs/graphql';
 import { IsEmail, IsEnum, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { AuthService } from '../auth/auth.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { GqlAuthGuard } from '../auth/gql-auth.guard';
 import type { AuthUser, GqlContext } from '../common/gql-context';
@@ -86,6 +87,7 @@ export class WorkspacesResolver {
     private readonly workspaces: WorkspacesService,
     private readonly access: AccessService,
     private readonly events: EventsService,
+    private readonly auth: AuthService,
   ) {}
 
   @Query(() => [Workspace])
@@ -134,9 +136,13 @@ export class WorkspacesResolver {
   }
 
   @Subscription(() => WorkspaceEvent, {
-    // Re-check membership per event so removed members stop receiving activity immediately.
+    // Re-checked per event, so removed members and signed-out sessions stop receiving activity at once.
     filter: async function (this: WorkspacesResolver, payload, variables, context: GqlContext) {
-      return (await this.access.findRole(context.user!.id, variables.workspaceId)) !== null;
+      const [active, role] = await Promise.all([
+        this.auth.isSessionActive(context.user!.sessionId),
+        this.access.findRole(context.user!.id, variables.workspaceId),
+      ]);
+      return active && role !== null;
     },
   })
   async workspaceActivity(@CurrentUser() user: AuthUser, @Args('workspaceId', { type: () => ID }) workspaceId: string) {

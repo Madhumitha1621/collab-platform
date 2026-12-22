@@ -20,6 +20,8 @@ export function appConfig() {
     databaseUrl: required('DATABASE_URL'),
     jwtSecret: required('JWT_SECRET'),
     jwtExpiresInSeconds: int('JWT_EXPIRES_IN_SECONDS', 86400),
+    /** How often ended sessions are deleted and connections of expired ones closed. */
+    sessionSweepSeconds: int('SESSION_SWEEP_SECONDS', 60),
     /** Number of reverse proxies in front of the API; needed to see real client addresses. */
     trustProxyHops: int('TRUST_PROXY_HOPS', 0),
     login: {

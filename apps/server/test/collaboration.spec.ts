@@ -1,5 +1,9 @@
+import { createClient } from 'graphql-ws';
+import type { AddressInfo } from 'node:net';
 import { DataSource } from 'typeorm';
+import WebSocket from 'ws';
 import * as Y from 'yjs';
+import { AuthService } from '../src/auth/auth.service';
 import {
   addMember,
   connect,
@@ -219,6 +223,54 @@ describe('Collaboration server (Yjs over Hocuspocus)', () => {
     await waitSynced(d);
     await gql(t.app, `mutation { logout }`, {}, second.owner.token);
     await waitFor(() => d.authFailure === 'unauthenticated', 5000, 'logout closes session');
+  });
+
+  it('closes connections whose session has expired and deletes ended sessions', async () => {
+    const { owner, documentId } = await setupWorkspace(t.app);
+    const db = t.app.get(DataSource);
+    const c = open(t.collabUrl, documentId, owner.token);
+    await waitSynced(c);
+
+    await db.query(`UPDATE sessions SET expires_at = now() - interval '1 second' WHERE user_id = $1`, [owner.user.id]);
+    await t.app.get(AuthService).sweepSessions();
+    await waitFor(() => c.authFailure === 'unauthenticated', 5000, 'expired session closes connection');
+    expect(await db.query('SELECT id FROM sessions WHERE user_id = $1', [owner.user.id])).toEqual([]);
+  });
+
+  it('stops delivering subscription events after logout', async () => {
+    const { owner, workspaceId } = await setupWorkspace(t.app);
+    const login = await gql(t.app, `mutation($i: LoginInput!) { login(input: $i) { token } }`, {
+      i: { email: owner.user.email, password: 'password123' },
+    });
+    const second = login.data.login.token as string;
+    const port = (t.app.getHttpServer().address() as AddressInfo).port;
+    const received: Record<string, number> = { first: 0, second: 0 };
+    const subscribe = (name: string, token: string) => {
+      const client = createClient({
+        url: `ws://127.0.0.1:${port}/graphql`,
+        webSocketImpl: WebSocket,
+        connectionParams: { authorization: `Bearer ${token}` },
+      });
+      client.subscribe(
+        { query: `subscription($id: ID!) { workspaceActivity(workspaceId: $id) { type } }`, variables: { id: workspaceId } },
+        { next: () => void received[name]++, error: () => undefined, complete: () => undefined },
+      );
+      return client;
+    };
+    const subscribers = [subscribe('first', owner.token), subscribe('second', second)];
+    const create = () =>
+      gql(t.app, `mutation($i: CreateDocumentInput!) { createDocument(input: $i) { id } }`, { i: { workspaceId, title: 'Doc' } }, owner.token);
+
+    // Subscriptions register asynchronously, so keep creating until both have seen an event.
+    await waitFor(async () => (await create(), await sleep(50), received.first > 0 && received.second > 0), 5000, 'both subscribed');
+    await gql(t.app, `mutation { logout }`, {}, second);
+    await sleep(100);
+    const before = { ...received };
+    await create();
+    await waitFor(() => received.first > before.first, 5000, 'signed-in session still receives events');
+    await sleep(100);
+    expect(received.second).toBe(before.second);
+    await Promise.all(subscribers.map((c) => c.dispose()));
   });
 });
 

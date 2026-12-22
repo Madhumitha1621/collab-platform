@@ -20,8 +20,8 @@ Authorization: Bearer <token>
 
 - Subscriptions (`graphql-ws`) pass it in `connectionParams: { authorization: "Bearer <token>" }`.
 - The collaboration WebSocket takes it as the provider `token`.
-- Tokens are tied to a server-side session. `logout` revokes the session and closes its open
-  collaboration connections.
+- Tokens are tied to a server-side session. `logout` revokes the session, closes its open
+  collaboration connections and stops its subscriptions. Expiry does the same within a minute.
 
 ## Errors
 
