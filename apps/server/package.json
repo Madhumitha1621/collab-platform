@@ -61,12 +61,12 @@
     "graphql-subscriptions": "^3.0.0",
     "graphql-ws": "^6.4.0",
     "ioredis": "^5.11.1",
-    "nodemailer": "^7.0.13",
+    "nodemailer": "^10.6.10",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typeorm": "^0.3.31",
-    "ws": "^8.22.0",
+    "ws": "^8.23.4",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   }
