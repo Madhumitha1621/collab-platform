@@ -45,6 +45,23 @@ describe('GraphQL API: authentication and authorization', () => {
     expect(res.errors?.[0]).toMatchObject({ message: 'Invalid email or password', extensions: { code: 'UNAUTHENTICATED' } });
   });
 
+  it('throttles repeated failed sign-ins without locking other accounts', async () => {
+    const [target, other] = [await registerUser(t.app, 'target'), await registerUser(t.app, 'other')];
+    const login = (email: string, password: string) =>
+      gql(t.app, `mutation($i: LoginInput!) { login(input: $i) { token } }`, { i: { email, password } });
+
+    const attempts = await Promise.all(Array.from({ length: 14 }, () => login(target.user.email, 'wrong-password')));
+    const codes = attempts.map((r) => r.errors?.[0].extensions.code);
+    // Parallel guesses can't outrun the counter: exactly 10 get a password check.
+    expect(codes.filter((c) => c === 'UNAUTHENTICATED')).toHaveLength(10);
+    expect(codes.filter((c) => c === 'TOO_MANY_REQUESTS')).toHaveLength(4);
+
+    // Even the right password is refused until the window passes.
+    const blocked = await login(target.user.email, 'password123');
+    expect(blocked.errors?.[0].extensions.code).toBe('TOO_MANY_REQUESTS');
+    expect((await login(other.user.email, 'password123')).data.login.token).toBeDefined();
+  });
+
   it('hides workspaces and documents from non-members', async () => {
     const { workspaceId, documentId } = await setupWorkspace(t.app);
     const outsider = await registerUser(t.app, 'outsider');
