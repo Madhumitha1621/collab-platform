@@ -99,7 +99,9 @@ including duplicate rows in `document_updates`, converges to the same state. Thi
 - Role changes, member removal, logout and document archival emit an internal `AccessEvent`.
   `CollaborationService` closes the affected sockets with code `4401`. The provider reconnects and
   authenticates again, so the user gets the new role (read-only) or is rejected (`forbidden`).
-- GraphQL subscription filters check membership again for each event.
+- GraphQL subscription filters check the session and membership again for each event.
+- Every `SESSION_SWEEP_SECONDS`, ended sessions are deleted. Expired ones emit `session-revoked`, so a
+  collaboration connection can't outlive the token it was opened with.
 
 ## Multiple instances through Redis (P1)
 
