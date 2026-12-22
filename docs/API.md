@@ -81,6 +81,7 @@ Roles are enforced on the server for both GraphQL and the collaboration socket.
 | `createDocument(input: { workspaceId, title })` | editor | |
 | `renameDocument(input: { id, title })` | editor | |
 | `archiveDocument(id)` | editor | Closes open editing sessions |
+| `unarchiveDocument(id)` | editor | Makes the document editable again, content intact |
 | `createDocumentSnapshot(input: { documentId, label? })` | editor | Saves a named version |
 | `restoreDocumentSnapshot(snapshotId)` | editor | Applies the version as a live edit. Saves `Before restoring "…"` first, so the restore can be undone |
 
