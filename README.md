@@ -27,16 +27,19 @@ acknowledged once it's durable in PostgreSQL, and survives disconnects, restarts
 | | |
 |---|---|
 | ⚡ **Live co-editing** | Several people edit the same paragraph at once. Yjs CRDTs merge everything, with no locks and no "someone else is editing" |
-| 👀 **Cursors & presence** | Named, colored carets and selections, plus avatars of everyone in the document |
+| 👀 **Cursors & presence** | Named carets and selections. Each person keeps one color for their cursor and avatar everywhere |
+| 🖋️ **A calm editor** | Headings, lists, quotes, code, links, word count and in-place renaming, in light and dark, on desktop and phone |
 | 💾 **Honest "Saved"** | "All changes saved" only appears once the server confirms *your* edits are in PostgreSQL, using state-vector acknowledgements |
 | 🔌 **Offline-tolerant** | Drop the connection, keep typing, reconnect: changes sync both ways and converge |
 | 🛡️ **Server-enforced roles** | Owner, editor and viewer roles. Viewer writes are rejected **by the server**, even from a hand-crafted client |
 | ✂️ **Instant revocation** | Remove or downgrade a member, log out, or archive a document, and their open sessions are cut or downgraded immediately, on every instance |
 | 🕰️ **Named versions** | Save a version and restore it later. The restore is a live edit, and it saves "before restoring" first, so it can be undone |
+| 🗄️ **Archive & restore** | Archive documents you're done with and bring them back, content intact |
 | ✉️ **Email invitations** | Single-use, expiring, hashed-token invites. Existing users get a notification when they're added |
 | 🔎 **Search** | Find documents by title across all your workspaces, as you type, with prefix matches first |
 | 📜 **Activity history** | Who created, renamed or archived what, who joined, who restored a version. Durable and live |
 | 📈 **Scales out** | Add Redis and run N instances: edits, presence, subscriptions and revocations cross instances |
+| 🔐 **Hardened sign-in** | Throttled password guessing, revocable sessions, and live connections that end with the session |
 | 🩺 **Operable** | `/health`, Prometheus `/metrics`, structured logs, Docker images, backup and recovery runbook |
 
 <table>
@@ -191,16 +194,16 @@ npm run load-test
 
 ## 🧪 Testing
 
-**44 automated tests** run in CI against real PostgreSQL and Redis, plus real Chrome:
+**62 automated tests** run in CI against real PostgreSQL and Redis, plus real Chrome:
 
 | Suite | What it proves |
 |---|---|
-| `graphql.spec.ts` | Register/login/logout (token revoked), invalid tokens, validation, workspace isolation, role enforcement |
-| `collaboration.spec.ts` | Concurrent same-paragraph edits converge · **viewer writes rejected at protocol level** · save acks · offline edits + reconnect · duplicate/out-of-order delivery · live revocation · **restart recovery** |
+| `graphql.spec.ts` | Register/login/logout (token revoked), sign-in throttling, validation, simultaneous requests, workspace isolation, role enforcement, archive and restore |
+| `collaboration.spec.ts` | Concurrent same-paragraph edits converge · **viewer writes rejected at protocol level** · save acks · offline edits + reconnect · duplicate/out-of-order delivery · live revocation and session expiry · **rate-limited clients recover without losing edits** · **restart recovery** |
 | `persistence.spec.ts` | Snapshot + log reconstruction · compaction preserves content · **DB outage keeps edits queued, then recovers** |
 | `features.spec.ts` | Activity history · search (escaping, isolation, ranking) · invitations (single-use, wrong-account, revoke, re-invite) · **live version restore** (text and rich-text) · `updated_at` on edit |
 | `multi-instance.spec.ts` | Two servers + Redis: cross-instance convergence, presence, revocation, subscriptions |
-| `e2e/*.spec.ts` (Playwright) | Two real browsers co-editing with formatting, cursors and presence · viewer read-only UI · save and restore versions · search and live activity |
+| `e2e/*.spec.ts` (Playwright) | Two real browsers co-editing with formatting, cursors and presence · viewer read-only UI · versions · search and live activity · archive · outages and expired sessions · themes · phone layout · dialogs · links |
 
 Server tests need PostgreSQL on `localhost:5433` and Redis on `localhost:6379`
 (`npm run db:up && npm run redis:up`, or the embedded DB). Run them with:

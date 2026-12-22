@@ -53,11 +53,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 40px; padding: 0.4rem 1rem;
   font-weight: 600; color: var(--accent-text); background: var(--accent); border: 1px solid transparent;
-  border-radius: var(--control-radius); cursor: pointer;
+  border-radius: var(--control-radius); cursor: pointer; overflow-wrap: normal;
 }
 button:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.ghost { min-height: 34px; padding: 0.2rem 0.65rem; font-weight: 500; color: var(--text); background: transparent; border-color: var(--border); }
+button.ghost { flex: none; white-space: nowrap; min-height: 34px; padding: 0.2rem 0.65rem; font-weight: 500; color: var(--text); background: transparent; border-color: var(--border); }
 button.ghost:hover:not(:disabled) { background: var(--sunken); border-color: var(--border-strong); }
 button.ghost.danger { color: var(--danger); }
 button.ghost.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
@@ -82,6 +82,9 @@ label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.925rem;
   .topbar .search { order: 1; flex-basis: 100%; max-width: none; }
   .topbar-name { display: none; }
   .content { padding: 1.25rem 1rem 3rem; }
+  .shell .toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .toolbar .tool-group { flex: none; }
+  .toolbar .tool { width: 40px; min-height: 40px; }
   h1 { font-size: 1.5rem; }
 }
 
@@ -207,7 +210,9 @@ button.danger:not(.ghost):hover { background: color-mix(in srgb, var(--danger) 8
   position: sticky; top: 0.5rem; z-index: 5; display: flex; flex-wrap: wrap; gap: 0.15rem; padding: 0.3rem;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
-.tool { min-height: 34px; padding: 0.2rem 0.6rem; font-size: 0.875rem; font-weight: 500; color: var(--text); background: transparent; }
+.tool-group { display: flex; gap: 0.1rem; }
+.tool-group + .tool-group { padding-left: 0.35rem; margin-left: 0.2rem; border-left: 1px solid var(--border); }
+.tool { min-height: 36px; width: 36px; padding: 0; color: var(--text); background: transparent; }
 .tool:hover:not(:disabled) { background: var(--sunken); }
 .tool.active, .tool.active:hover:not(:disabled) { color: var(--accent); background: var(--accent-soft); }
 .editor.hidden { display: none; }
@@ -226,6 +231,16 @@ button.danger:not(.ghost):hover { background: color-mix(in srgb, var(--danger) 8
 .editor .tiptap h2 { margin: 1.5rem 0 0.6rem; font-size: 1.4rem; }
 .editor .tiptap h3 { margin: 1.25rem 0 0.5rem; font-size: 1.15rem; }
 .editor .tiptap a { text-decoration: underline; }
+.editor .tiptap blockquote { margin: 1.25rem 0; padding-left: 1.1rem; border-left: 3px solid var(--border-strong); font-style: italic; }
+.editor .tiptap code { padding: 0.1em 0.35em; font-size: 0.875em; background: var(--sunken); border-radius: 4px; }
+.editor .tiptap pre { padding: 0.9rem 1.1rem; overflow-x: auto; font-size: 0.9375rem; line-height: 1.5; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.editor .tiptap pre code { padding: 0; font-size: inherit; background: none; }
+.editor .tiptap hr { margin: 1.75rem 0; border: 0; border-top: 1px solid var(--border-strong); }
+.editor .tiptap .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--muted); pointer-events: none; }
+.word-count { margin: 0; text-align: right; }
+.doc-title { display: flex; align-items: center; gap: 0.35rem; margin: 0.25rem 0 1rem; }
+.doc-title h1 { margin: 0; }
+.title-input { display: block; width: 100%; margin: 0.25rem 0 1rem -0.5rem; padding: 0 0.5rem; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.015em; }
 .versions .inline-form input { min-width: 0; }
 .version-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; }
 .version-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; overflow-wrap: anywhere; }

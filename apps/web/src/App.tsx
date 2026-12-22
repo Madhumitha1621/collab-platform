@@ -1,13 +1,15 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
 import { FeedbackProvider } from './components/Feedback';
 import { TopBar } from './components/TopBar';
 import { AuthPage } from './pages/AuthPage';
-import { DocumentPage } from './pages/DocumentPage';
 import { InvitePage } from './pages/InvitePage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
+
+// The editor is most of the bundle, so it loads only when a document is opened.
+const DocumentPage = lazy(() => import('./pages/DocumentPage').then((m) => ({ default: m.DocumentPage })));
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading, sessionError, retry } = useAuth();
@@ -38,7 +40,9 @@ function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <TopBar />
-      <main className="content" id="content">{children}</main>
+      <main className="content" id="content">
+        <Suspense fallback={<p className="muted pad">Loading…</p>}>{children}</Suspense>
+      </main>
     </div>
   );
 }

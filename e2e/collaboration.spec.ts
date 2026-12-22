@@ -17,12 +17,12 @@ test('two people edit the same document live, with formatting, cursors and prese
   await expect(ben.getByLabel('Active collaborators').locator('li')).toHaveCount(2);
 
   await adaEditor.click();
-  await ada.getByRole('button', { name: 'H1' }).click();
+  await ada.getByRole('button', { name: 'Heading 1' }).click();
   await ada.keyboard.type('Launch plan');
   await ada.keyboard.press('Enter');
   await ada.keyboard.type('Goals for the release:');
   await ada.keyboard.press('Enter');
-  await ada.getByRole('button', { name: '• List' }).click();
+  await ada.getByRole('button', { name: 'Bullet list' }).click();
   await ada.keyboard.type('Ship real-time editing');
 
   await expect(benEditor.locator('h1')).toContainText('Launch plan');
@@ -34,7 +34,7 @@ test('two people edit the same document live, with formatting, cursors and prese
   await ben.bringToFront();
   await placeCursorAtEndOfLastListItem(benEditor);
   await ben.keyboard.press('Enter');
-  await ben.getByRole('button', { name: 'B', exact: true }).click();
+  await ben.getByRole('button', { name: 'Bold' }).click();
   await ben.keyboard.type('Zero lost edits');
 
   await expect.poll(() => listItems(adaEditor)).toEqual(['Ship real-time editing', 'Zero lost edits']);
