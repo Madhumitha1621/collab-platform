@@ -47,6 +47,8 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-collab}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-collab}
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env.prod}
+      # nginx is one hop. Use 2 with a TLS proxy in front of it.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       CORS_ORIGIN: ${PUBLIC_URL:-http://localhost:8080}
       WEB_URL: ${PUBLIC_URL:-http://localhost:8080}
       SMTP_URL: ${SMTP_URL:-}

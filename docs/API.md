@@ -33,6 +33,7 @@ Errors carry a stable `extensions.code`. Stack traces and internals are never re
 | `FORBIDDEN` | Signed in, but your role is too low (e.g. a viewer renaming a document) |
 | `NOT_FOUND` | Missing resource, **or one you're not a member of** (existence is not revealed) |
 | `BAD_REQUEST` | Validation failures, malformed ids, invalid state transitions |
+| `TOO_MANY_REQUESTS` | Too many failed sign-ins from this address (per account, or overall). Wait and retry |
 | `INTERNAL_SERVER_ERROR` | Anything unexpected (details are only in the server log) |
 
 ## Roles
