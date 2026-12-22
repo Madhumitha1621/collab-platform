@@ -8,15 +8,9 @@ import { Link, useParams } from 'react-router-dom';
 import * as Y from 'yjs';
 import { COLLAB_URL, gql, subscribe, type DocumentMeta, type User } from '../api';
 import { useAuth } from '../auth';
+import { Avatar, colorFor } from '../components/Avatar';
 import { VersionsPanel } from '../components/VersionsPanel';
-
-const COLORS = ['#d9480f', '#2b8a3e', '#1971c2', '#9c36b5', '#c2255c', '#0c8599', '#e67700', '#5f3dc4'];
-
-function colorFor(id: string): string {
-  let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return COLORS[Math.abs(hash) % COLORS.length];
-}
+import { useDocumentTitle } from '../theme';
 
 function fromBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
@@ -27,6 +21,7 @@ export function DocumentPage() {
   const { user, token } = useAuth();
   const [meta, setMeta] = useState<DocumentMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useDocumentTitle(meta?.title);
 
   useEffect(() => {
     gql<{ document: DocumentMeta }>(
@@ -218,9 +213,12 @@ function CollaborativeEditor({ session, user }: { session: Session; user: User }
         <StatusPill connection={connection} synced={synced} save={saveStatus} readOnly={scope === 'readonly'} />
         <ul className="presence" aria-label="Active collaborators">
           {peers.map((p) => (
-            <li key={p.clientId} title={p.name} style={{ background: p.color }}>
-              {p.name.slice(0, 1).toUpperCase()}
-              {p.clientId === ydoc.clientID && <span className="sr-only"> (you)</span>}
+            <li key={p.clientId}>
+              <Avatar name={p.name} color={p.color} />
+              <span className="sr-only">
+                {p.name}
+                {p.clientId === ydoc.clientID && ' (you)'}
+              </span>
             </li>
           ))}
         </ul>
