@@ -119,6 +119,9 @@ type Mutation {
 
   """Emails an invitation link. Re-inviting replaces the previous link."""
   sendWorkspaceInvitation(input: SendWorkspaceInvitationInput!): WorkspaceInvitation!
+
+  """Makes an archived document editable again."""
+  unarchiveDocument(id: ID!): Document!
   updateMemberRole(input: UpdateMemberRoleInput!): WorkspaceMember!
   updateWorkspace(input: UpdateWorkspaceInput!): Workspace!
 }
@@ -219,6 +222,7 @@ enum WorkspaceEventType {
   DOCUMENT_ARCHIVED
   DOCUMENT_CREATED
   DOCUMENT_RENAMED
+  DOCUMENT_UNARCHIVED
   INVITATION_ACCEPTED
   INVITATION_REVOKED
   INVITATION_SENT
