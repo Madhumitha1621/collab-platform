@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { gql } from '../api';
+import { TimeAgo } from './TimeAgo';
 
 export interface ActivityEntry {
   id: string;
@@ -50,14 +51,6 @@ function describe(entry: ActivityEntry): string {
   }
 }
 
-function timeAgo(iso: string): string {
-  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return new Date(iso).toLocaleDateString();
-}
-
 /** Workspace history; `version` changes whenever a live workspace event arrives. */
 export function ActivityFeed({ workspaceId, version }: { workspaceId: string; version: number }) {
   const [entries, setEntries] = useState<ActivityEntry[]>([]);
@@ -96,9 +89,7 @@ export function ActivityFeed({ workspaceId, version }: { workspaceId: string; ve
                   entry.documentTitle && <em>{entry.documentTitle}</em>
                 )}
               </span>
-              <time className="muted small" dateTime={entry.createdAt} title={new Date(entry.createdAt).toLocaleString()}>
-                {timeAgo(entry.createdAt)}
-              </time>
+              <TimeAgo iso={entry.createdAt} />
             </li>
           ))}
         </ol>

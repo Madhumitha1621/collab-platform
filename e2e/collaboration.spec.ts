@@ -89,8 +89,8 @@ test('named versions can be saved and restored', async ({ browser }) => {
   await ada.keyboard.type('Accidental rewrite');
   await expect(editor).toHaveText('Accidental rewrite');
 
-  ada.once('dialog', (dialog) => void dialog.accept());
   await ada.locator('.version-list li', { hasText: 'Approved' }).last().getByRole('button', { name: 'Restore' }).click();
+  await ada.getByRole('dialog').getByRole('button', { name: 'Restore version' }).click();
   await expect(editor).toHaveText('Approved wording');
   await expect(ada.locator('.version-list')).toContainText('Before restoring "Approved"');
   if (SCREENSHOTS) await ada.screenshot({ path: 'docs/images/versions.png' });
@@ -126,8 +126,8 @@ test('an archived document can be restored with its content', async ({ browser }
   await expect(ada.getByRole('status')).toContainText('All changes saved');
 
   await ada.goto(`/w/${team.workspaceId}`);
-  ada.once('dialog', (dialog) => void dialog.accept());
   await ada.getByRole('button', { name: 'Archive' }).click();
+  await ada.getByRole('dialog').getByRole('button', { name: 'Archive document' }).click();
   await ada.getByText('Archived (1)').click();
   await ada.locator('.archived').getByRole('link', { name: 'Old notes' }).click();
   await ada.getByRole('button', { name: 'Restore document' }).click();
