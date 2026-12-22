@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { seedTeam, signedInPage } from './fixtures';
+import { openDocument, seedTeam, signedInPage } from './fixtures';
 
 test('the chosen theme applies and survives a reload', async ({ browser }) => {
   const team = await seedTeam();
@@ -66,4 +66,43 @@ test('removing a member asks first', async ({ browser }) => {
   await ada.getByRole('button', { name: 'Remove Cy Viewer' }).click();
   await ada.getByRole('dialog').getByRole('button', { name: 'Remove member' }).click();
   await expect(ada.getByLabel('Role for Cy Viewer')).toHaveCount(0);
+});
+
+test('the title is renamed in place and updates for others', async ({ browser }) => {
+  const team = await seedTeam('Draft');
+  const ada = await signedInPage(browser, team.owner);
+  const ben = await signedInPage(browser, team.editor);
+  await openDocument(ada, team.documentId);
+  await openDocument(ben, team.documentId);
+  const title = ada.getByLabel('Document title');
+
+  await ada.getByRole('button', { name: 'Rename document' }).click();
+  await title.fill('Discarded');
+  await title.press('Escape');
+  await expect(ada.getByRole('heading', { name: 'Draft' })).toBeVisible();
+
+  await ada.getByRole('button', { name: 'Rename document' }).click();
+  await title.fill('Final plan');
+  await title.press('Enter');
+  await expect(ada.getByRole('heading', { name: 'Final plan' })).toBeVisible();
+  await expect(ben.getByRole('heading', { name: 'Final plan' })).toBeVisible();
+});
+
+test('links are checked and completed, and words are counted', async ({ browser }) => {
+  const team = await seedTeam();
+  const ada = await signedInPage(browser, team.owner);
+  const editor = await openDocument(ada, team.documentId);
+  await editor.click();
+  await ada.keyboard.type('Read the guide');
+  await expect(ada.getByText('3 words')).toBeVisible();
+
+  await editor.press('Control+a');
+  await ada.getByRole('button', { name: 'Link' }).click();
+  const dialog = ada.getByRole('dialog');
+  await dialog.getByLabel('Web or email address').fill('javascript:alert(1)');
+  await ada.keyboard.press('Enter');
+  await expect(dialog).toContainText('Enter an address like');
+  await dialog.getByLabel('Web or email address').fill('example.com/guide');
+  await ada.keyboard.press('Enter');
+  await expect(editor.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', 'https://example.com/guide');
 });
