@@ -53,11 +53,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 40px; padding: 0.4rem 1rem;
   font-weight: 600; color: var(--accent-text); background: var(--accent); border: 1px solid transparent;
-  border-radius: var(--control-radius); cursor: pointer;
+  border-radius: var(--control-radius); cursor: pointer; overflow-wrap: normal;
 }
 button:hover:not(:disabled) { background: var(--accent-hover); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.ghost { min-height: 34px; padding: 0.2rem 0.65rem; font-weight: 500; color: var(--text); background: transparent; border-color: var(--border); }
+button.ghost { flex: none; white-space: nowrap; min-height: 34px; padding: 0.2rem 0.65rem; font-weight: 500; color: var(--text); background: transparent; border-color: var(--border); }
 button.ghost:hover:not(:disabled) { background: var(--sunken); border-color: var(--border-strong); }
 button.ghost.danger { color: var(--danger); }
 button.ghost.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
