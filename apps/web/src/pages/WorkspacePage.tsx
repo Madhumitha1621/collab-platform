@@ -4,6 +4,9 @@ import { ApiError, gql, subscribe, type DocumentMeta, type Member, type Role, ty
 import { useAuth } from '../auth';
 import { ActivityFeed } from '../components/ActivityFeed';
 import { Avatar, colorFor } from '../components/Avatar';
+import { useFeedback } from '../components/Feedback';
+import { TimeAgo } from '../components/TimeAgo';
+import { ROLE_LABELS } from '../format';
 import { useDocumentTitle } from '../theme';
 
 interface WorkspaceDetail extends Workspace {
@@ -29,9 +32,9 @@ export function WorkspacePage() {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<Role>('EDITOR');
   const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
   const [activityVersion, setActivityVersion] = useState(0);
 
+  const { confirm, prompt, toast } = useFeedback();
   useDocumentTitle(workspace?.name);
 
   const load = useCallback(async () => {
@@ -73,15 +76,61 @@ export function WorkspacePage() {
     );
   }, [workspaceId, load]);
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, done?: string) {
     setError(null);
     try {
       await action();
+      if (done) toast(done);
       await load();
       setActivityVersion((v) => v + 1);
     } catch (err) {
       setError((err as Error).message);
     }
+  }
+
+  async function renameWorkspace(current: string) {
+    const name = await prompt({ title: 'Rename workspace', label: 'Workspace name', action: 'Rename', initial: current, maxLength: 100 });
+    if (!name || name === current) return;
+    await run(
+      () => gql(`mutation($input: UpdateWorkspaceInput!) { updateWorkspace(input: $input) { id } }`, { input: { id: workspaceId, name } }),
+      'Workspace renamed',
+    );
+  }
+
+  async function renameDocument(d: DocumentMeta) {
+    const title = await prompt({ title: 'Rename document', label: 'Title', action: 'Rename', initial: d.title, maxLength: 200 });
+    if (!title || title === d.title) return;
+    await run(
+      () => gql(`mutation($input: RenameDocumentInput!) { renameDocument(input: $input) { id } }`, { input: { id: d.id, title } }),
+      'Document renamed',
+    );
+  }
+
+  async function archiveDocument(d: DocumentMeta) {
+    const confirmed = await confirm({
+      title: `Archive “${d.title}”?`,
+      body: 'Anyone editing it right now is disconnected. You can restore it from the archive at any time.',
+      action: 'Archive document',
+    });
+    if (!confirmed) return;
+    await run(() => gql(`mutation($id: ID!) { archiveDocument(id: $id) { id } }`, { id: d.id }), `Archived “${d.title}”`);
+  }
+
+  async function removeMember(m: Member) {
+    const confirmed = await confirm({
+      title: `Remove ${m.user.name}?`,
+      body: 'They lose access to every document in this workspace immediately.',
+      action: 'Remove member',
+      danger: true,
+    });
+    if (!confirmed) return;
+    await run(
+      () =>
+        gql(`mutation($input: RemoveWorkspaceMemberInput!) { removeWorkspaceMember(input: $input) }`, {
+          input: { workspaceId, userId: m.userId },
+        }),
+      `Removed ${m.user.name}`,
+    );
   }
 
   if (!workspace) return error ? <p className="error pad">{error}</p> : <p className="muted pad">Loading…</p>;
@@ -95,9 +144,16 @@ export function WorkspacePage() {
     <div className="workspace-layout">
       <section>
         <p className="crumbs">
-          <Link to="/">Workspaces</Link> /
+          <Link to="/">All workspaces</Link>
         </p>
-        <h1>{workspace.name}</h1>
+        <div className="title-row">
+          <h1>{workspace.name}</h1>
+          {isOwner && (
+            <button className="ghost" onClick={() => void renameWorkspace(workspace.name)}>
+              Rename workspace
+            </button>
+          )}
+        </div>
         {error && <p className="error">{error}</p>}
         {canEdit && (
           <form
@@ -112,42 +168,32 @@ export function WorkspacePage() {
               });
             }}
           >
-            <input placeholder="New document title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
+            <input placeholder="New document title" aria-label="New document title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} />
             <button type="submit">New document</button>
           </form>
         )}
         {documents.length === 0 ? (
-          <p className="muted">No documents yet.</p>
+          <div className="empty">
+            <strong>No documents yet</strong>
+            <p className="muted">{canEdit ? 'Give the first one a title above.' : 'Documents appear here once an editor creates one.'}</p>
+          </div>
         ) : (
           <ul className="list">
             {documents.map((d) => (
               <li key={d.id}>
                 <Link to={`/d/${d.id}`}>{d.title}</Link>
-                <span className="muted small">{new Date(d.updatedAt).toLocaleString()}</span>
+                <TimeAgo iso={d.updatedAt} prefix="Edited " />
                 {canEdit && (
                   <span className="row-actions">
                     <button
                       className="ghost"
-                      onClick={() => {
-                        const next = window.prompt('Rename document', d.title);
-                        if (next && next.trim() && next !== d.title) {
-                          void run(() =>
-                            gql(`mutation($input: RenameDocumentInput!) { renameDocument(input: $input) { id } }`, {
-                              input: { id: d.id, title: next },
-                            }),
-                          );
-                        }
-                      }}
+                      onClick={() => void renameDocument(d)}
                     >
                       Rename
                     </button>
                     <button
-                      className="ghost danger"
-                      onClick={() => {
-                        if (window.confirm(`Archive “${d.title}”?`)) {
-                          void run(() => gql(`mutation($id: ID!) { archiveDocument(id: $id) { id } }`, { id: d.id }));
-                        }
-                      }}
+                      className="ghost"
+                      onClick={() => void archiveDocument(d)}
                     >
                       Archive
                     </button>
@@ -169,7 +215,9 @@ export function WorkspacePage() {
                     <span className="row-actions">
                       <button
                         className="ghost"
-                        onClick={() => void run(() => gql(`mutation($id: ID!) { unarchiveDocument(id: $id) { id } }`, { id: d.id }))}
+                        onClick={() =>
+                          void run(() => gql(`mutation($id: ID!) { unarchiveDocument(id: $id) { id } }`, { id: d.id }), `Restored “${d.title}”`)
+                        }
                       >
                         Restore
                       </button>
@@ -210,26 +258,20 @@ export function WorkspacePage() {
                   >
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
-                        {r.toLowerCase()}
+                        {ROLE_LABELS[r]}
                       </option>
                     ))}
                   </select>
                   <button
                     className="ghost danger"
-                    onClick={() =>
-                      window.confirm(`Remove ${m.user.name}?`) &&
-                      void run(() =>
-                        gql(`mutation($input: RemoveWorkspaceMemberInput!) { removeWorkspaceMember(input: $input) }`, {
-                          input: { workspaceId, userId: m.userId },
-                        }),
-                      )
-                    }
+                    aria-label={`Remove ${m.user.name}`}
+                    onClick={() => void removeMember(m)}
                   >
                     Remove
                   </button>
                 </span>
               ) : (
-                <span className="badge">{m.role.toLowerCase()}</span>
+                <span className="badge">{ROLE_LABELS[m.role]}</span>
               )}
             </li>
           ))}
@@ -243,9 +285,8 @@ export function WorkspacePage() {
                 await gql(`mutation($input: SendWorkspaceInvitationInput!) { sendWorkspaceInvitation(input: $input) { id } }`, {
                   input: { workspaceId, email: inviteEmail, role: inviteRole },
                 });
-                setNotice(`Invitation sent to ${inviteEmail}`);
                 setInviteEmail('');
-              });
+              }, `Invitation sent to ${inviteEmail}`);
             }}
           >
             <label>
@@ -254,13 +295,12 @@ export function WorkspacePage() {
             </label>
             <div className="inline-form">
               <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Role)} aria-label="Role">
-                <option value="EDITOR">editor</option>
-                <option value="VIEWER">viewer</option>
-                <option value="OWNER">owner</option>
+                <option value="EDITOR">Editor</option>
+                <option value="VIEWER">Viewer</option>
+                <option value="OWNER">Owner</option>
               </select>
               <button type="submit">Send invite</button>
             </div>
-            {notice && <p className="success small">{notice}</p>}
           </form>
         )}
         {isOwner && invitations.length > 0 && (
@@ -272,13 +312,16 @@ export function WorkspacePage() {
                   <div>
                     {inv.email}
                     <div className="muted small">
-                      {inv.role.toLowerCase()} · expires {new Date(inv.expiresAt).toLocaleDateString()}
+                      {ROLE_LABELS[inv.role]}, expires {new Date(inv.expiresAt).toLocaleDateString()}
                     </div>
                   </div>
                   <button
                     className="ghost danger"
                     onClick={() =>
-                      void run(() => gql(`mutation($id: ID!) { revokeWorkspaceInvitation(id: $id) }`, { id: inv.id }))
+                      void run(
+                        () => gql(`mutation($id: ID!) { revokeWorkspaceInvitation(id: $id) }`, { id: inv.id }),
+                        `Revoked the invitation for ${inv.email}`,
+                      )
                     }
                   >
                     Revoke
