@@ -3,6 +3,7 @@ import { Args, Field, ID, InputType, Int, Mutation, Parent, Query, ResolveField,
 import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AuthService } from '../auth/auth.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { GqlAuthGuard } from '../auth/gql-auth.guard';
 import type { AuthUser, GqlContext } from '../common/gql-context';
@@ -49,6 +50,7 @@ export class DocumentsResolver {
     private readonly documentsService: DocumentsService,
     private readonly access: AccessService,
     private readonly events: EventsService,
+    private readonly auth: AuthService,
     @InjectRepository(Workspace) private readonly workspaces: Repository<Workspace>,
   ) {}
 
@@ -103,6 +105,7 @@ export class DocumentsResolver {
 
   @Subscription(() => Document, {
     filter: async function (this: DocumentsResolver, payload, variables, context: GqlContext) {
+      if (!(await this.auth.isSessionActive(context.user!.sessionId))) return false;
       const document = await this.access
         .requireDocument(context.user!.id, variables.documentId, Role.VIEWER, { allowArchived: true })
         .catch(() => null);

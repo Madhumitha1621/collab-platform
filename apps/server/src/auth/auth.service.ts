@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnApplicationShutdown, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -21,8 +21,9 @@ const BCRYPT_ROUNDS = 10;
 const DUMMY_HASH = bcrypt.hashSync('no-such-account', BCRYPT_ROUNDS);
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(AuthService.name);
+  private sweepTimer?: NodeJS.Timeout;
 
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
@@ -31,6 +32,17 @@ export class AuthService {
     private readonly events: EventsService,
     private readonly throttle: LoginThrottle,
   ) {}
+
+  onModuleInit() {
+    this.sweepTimer = setInterval(() => {
+      this.sweepSessions().catch((err) => this.logger.error(`session sweep failed: ${err.message}`));
+    }, appConfig().sessionSweepSeconds * 1000);
+    this.sweepTimer.unref();
+  }
+
+  onApplicationShutdown() {
+    clearInterval(this.sweepTimer);
+  }
 
   async register(name: string, email: string, password: string) {
     const normalized = email.trim().toLowerCase();
@@ -57,6 +69,24 @@ export class AuthService {
   async logout(sessionId: string) {
     await this.sessions.update({ id: sessionId }, { revokedAt: new Date() });
     this.events.emitAccess({ type: 'session-revoked', sessionId });
+  }
+
+  /** For long-lived connections, which authenticate once but must stop when the session ends. */
+  isSessionActive(sessionId: string): Promise<boolean> {
+    return this.sessions.exist({ where: { id: sessionId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) } });
+  }
+
+  /**
+   * Deletes ended sessions. Expired ones also close their open collaboration connections, which
+   * otherwise outlive the token they were opened with.
+   */
+  async sweepSessions(): Promise<void> {
+    const [removed]: [Array<{ id: string; revoked_at: Date | null }>, number] = await this.sessions.query(
+      'DELETE FROM sessions WHERE expires_at <= now() OR revoked_at IS NOT NULL RETURNING id, revoked_at',
+    );
+    for (const { id, revoked_at } of removed) {
+      if (!revoked_at) this.events.emitAccess({ type: 'session-revoked', sessionId: id });
+    }
   }
 
   /** Validates a bearer token for GraphQL, subscriptions and collaboration connections alike. */
