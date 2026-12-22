@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { gql } from '../api';
+import { useFeedback } from './Feedback';
+import { TimeAgo } from './TimeAgo';
 
 interface Version {
   id: string;
@@ -14,6 +16,7 @@ export function VersionsPanel({ documentId, canEdit }: { documentId: string; can
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { confirm, toast } = useFeedback();
 
   const load = useCallback(
     () =>
@@ -64,7 +67,9 @@ export function VersionsPanel({ documentId, canEdit }: { documentId: string; can
       )}
       {error && <p className="error small">{error}</p>}
       {versions.length === 0 ? (
-        <p className="muted small">No saved versions yet.</p>
+        <p className="muted small">
+          {canEdit ? 'Save a version before a big change, and you can always come back to it.' : 'No saved versions yet.'}
+        </p>
       ) : (
         <ol className="version-list">
           {versions.map((v) => (
@@ -72,18 +77,25 @@ export function VersionsPanel({ documentId, canEdit }: { documentId: string; can
               <div>
                 <strong>{v.label}</strong>
                 <div className="muted small">
-                  {new Date(v.createdAt).toLocaleString()}
-                  {v.createdByName && ` · ${v.createdByName}`}
+                  <TimeAgo iso={v.createdAt} />
+                  {v.createdByName && `, by ${v.createdByName}`}
                 </div>
               </div>
               {canEdit && (
                 <button
                   className="ghost"
                   disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`Restore “${v.label}”? The current content is saved as a version first.`)) {
-                      void run(() => gql(`mutation($id: ID!) { restoreDocumentSnapshot(snapshotId: $id) { id } }`, { id: v.id }));
-                    }
+                  onClick={async () => {
+                    const confirmed = await confirm({
+                      title: `Restore “${v.label}”?`,
+                      body: 'Everyone in the document sees the change right away. The current content is saved as a version first, so you can go back.',
+                      action: 'Restore version',
+                    });
+                    if (!confirmed) return;
+                    await run(async () => {
+                      await gql(`mutation($id: ID!) { restoreDocumentSnapshot(snapshotId: $id) { id } }`, { id: v.id });
+                      toast(`Restored “${v.label}”`);
+                    });
                   }}
                 >
                   Restore

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
+import { FeedbackProvider } from './components/Feedback';
 import { TopBar } from './components/TopBar';
 import { AuthPage } from './pages/AuthPage';
 import { DocumentPage } from './pages/DocumentPage';
@@ -45,19 +46,21 @@ function Shell({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
-        <Shell>
-          <Routes>
-            <Route path="/login" element={<AuthPage mode="login" />} />
-            <Route path="/register" element={<AuthPage mode="register" />} />
-            <Route path="/" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
-            <Route path="/w/:workspaceId" element={<RequireAuth><Keyed param="workspaceId"><WorkspacePage /></Keyed></RequireAuth>} />
-            <Route path="/invite/:token" element={<RequireAuth><InvitePage /></RequireAuth>} />
-            <Route path="/d/:documentId" element={<RequireAuth><Keyed param="documentId"><DocumentPage /></Keyed></RequireAuth>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Shell>
-      </BrowserRouter>
+      <FeedbackProvider>
+        <BrowserRouter>
+          <Shell>
+            <Routes>
+              <Route path="/login" element={<AuthPage mode="login" />} />
+              <Route path="/register" element={<AuthPage mode="register" />} />
+              <Route path="/" element={<RequireAuth><WorkspacesPage /></RequireAuth>} />
+              <Route path="/w/:workspaceId" element={<RequireAuth><Keyed param="workspaceId"><WorkspacePage /></Keyed></RequireAuth>} />
+              <Route path="/invite/:token" element={<RequireAuth><InvitePage /></RequireAuth>} />
+              <Route path="/d/:documentId" element={<RequireAuth><Keyed param="documentId"><DocumentPage /></Keyed></RequireAuth>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Shell>
+        </BrowserRouter>
+      </FeedbackProvider>
     </AuthProvider>
   );
 }
