@@ -11,6 +11,7 @@ import { ActivityService } from './activity/activity.service';
 import { AuthResolver } from './auth/auth.resolver';
 import { AuthService } from './auth/auth.service';
 import { bearerToken } from './auth/gql-auth.guard';
+import { LoginThrottle } from './auth/login-throttle.service';
 import { CollaborationService } from './collaboration/collaboration.service';
 import type { GqlContext } from './common/gql-context';
 import { appConfig } from './config';
@@ -36,18 +37,19 @@ import { WorkspacesService } from './workspaces/workspaces.service';
     TypeOrmModule.forFeature(ENTITIES),
     JwtModule.registerAsync({ useFactory: () => ({ secret: appConfig().jwtSecret }) }),
   ],
-  providers: [AuthService, AccessService, EventsService, ActivityService, MailerService],
+  providers: [AuthService, LoginThrottle, AccessService, EventsService, ActivityService, MailerService],
   exports: [TypeOrmModule, AuthService, AccessService, EventsService, ActivityService, MailerService],
 })
 class CoreModule {}
 
-const KNOWN_CODES = new Set(['UNAUTHENTICATED', 'FORBIDDEN', 'BAD_REQUEST', 'BAD_USER_INPUT', 'NOT_FOUND', 'GRAPHQL_VALIDATION_FAILED']);
+const KNOWN_CODES = new Set(['UNAUTHENTICATED', 'FORBIDDEN', 'BAD_REQUEST', 'BAD_USER_INPUT', 'NOT_FOUND', 'TOO_MANY_REQUESTS', 'GRAPHQL_VALIDATION_FAILED']);
 
 /** Returns structured errors without stack traces or internal details. */
 function formatError(error: GraphQLFormattedError): GraphQLFormattedError {
   const original = error.extensions?.originalError as { statusCode?: number; message?: string | string[] } | undefined;
   let code = String(error.extensions?.code ?? 'INTERNAL_SERVER_ERROR');
   if (original?.statusCode === 404) code = 'NOT_FOUND';
+  if (original?.statusCode === 429) code = 'TOO_MANY_REQUESTS';
   if (!KNOWN_CODES.has(code)) {
     return { message: 'Internal server error', path: error.path, extensions: { code: 'INTERNAL_SERVER_ERROR' } };
   }

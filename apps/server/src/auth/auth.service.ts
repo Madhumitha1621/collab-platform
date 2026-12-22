@@ -7,6 +7,7 @@ import type { AuthUser } from '../common/gql-context';
 import { appConfig } from '../config';
 import { EventsService } from '../events/events.service';
 import { User } from '../users/user.entity';
+import { LoginThrottle } from './login-throttle.service';
 import { Session } from './session.entity';
 
 interface TokenClaims {
@@ -15,6 +16,8 @@ interface TokenClaims {
 }
 
 const BCRYPT_ROUNDS = 10;
+/** Compared against when the account doesn't exist, so response time doesn't reveal which emails do. */
+const DUMMY_HASH = bcrypt.hashSync('no-such-account', BCRYPT_ROUNDS);
 
 @Injectable()
 export class AuthService {
@@ -25,6 +28,7 @@ export class AuthService {
     @InjectRepository(Session) private readonly sessions: Repository<Session>,
     private readonly jwt: JwtService,
     private readonly events: EventsService,
+    private readonly throttle: LoginThrottle,
   ) {}
 
   async register(name: string, email: string, password: string) {
@@ -38,11 +42,13 @@ export class AuthService {
     return { user, token: await this.issueToken(user) };
   }
 
-  async login(email: string, password: string) {
-    const user = await this.users.findOne({ where: { email: email.trim().toLowerCase() } });
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
+  async login(email: string, password: string, ip: string) {
+    const normalized = email.trim().toLowerCase();
+    this.throttle.beginAttempt(ip, normalized);
+    const user = await this.users.findOne({ where: { email: normalized } });
+    const passwordMatches = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !passwordMatches) throw new UnauthorizedException('Invalid email or password');
+    this.throttle.attemptSucceeded(ip, normalized);
     return { user, token: await this.issueToken(user) };
   }
 
