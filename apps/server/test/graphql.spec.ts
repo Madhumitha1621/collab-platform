@@ -24,6 +24,32 @@ describe('GraphQL API: authentication and authorization', () => {
     expect(res.errors?.[0].extensions.code).toBe('BAD_REQUEST');
   });
 
+  it('rejects names and titles made only of whitespace, and trims the rest', async () => {
+    const { owner, workspaceId } = await setupWorkspace(t.app);
+    const create = (title: string) =>
+      gql(t.app, `mutation($i: CreateDocumentInput!) { createDocument(input: $i) { title } }`, { i: { workspaceId, title } }, owner.token);
+    expect((await create('   ')).errors?.[0].extensions.code).toBe('BAD_REQUEST');
+    expect((await create('  Roadmap ')).data.createDocument.title).toBe('Roadmap');
+    const workspace = await gql(t.app, `mutation { createWorkspace(input: { name: "   " }) { id } }`, {}, owner.token);
+    expect(workspace.errors?.[0].extensions.code).toBe('BAD_REQUEST');
+  });
+
+  it('reports a clear error when the same address signs up or is added twice at once', async () => {
+    const email = `race-${Date.now()}@example.com`;
+    const signUps = await Promise.all(
+      [1, 2, 3].map(() =>
+        gql(t.app, `mutation($i: RegisterInput!) { register(input: $i) { token } }`, { i: { name: 'Race', email, password: 'password123' } }),
+      ),
+    );
+    expect(signUps.filter((r) => r.data?.register)).toHaveLength(1);
+    expect(signUps.flatMap((r) => r.errors ?? []).map((e) => e.extensions.code)).toEqual(['BAD_REQUEST', 'BAD_REQUEST']);
+
+    const { owner, workspaceId } = await setupWorkspace(t.app);
+    const added = await Promise.allSettled([1, 2].map(() => addMember(t.app, owner.token, workspaceId, email, 'VIEWER')));
+    expect(added.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(String((added.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason)).toContain('already a member');
+  });
+
   it('logs in, and logout revokes the token', async () => {
     const user = await registerUser(t.app, 'alice');
     const login = await gql(t.app, `mutation($i: LoginInput!) { login(input: $i) { token } }`, {

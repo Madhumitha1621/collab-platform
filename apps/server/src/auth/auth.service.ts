@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import type { AuthUser } from '../common/gql-context';
+import { isUniqueViolation } from '../common/db-errors';
 import { appConfig } from '../config';
 import { EventsService } from '../events/events.service';
 import { User } from '../users/user.entity';
@@ -33,12 +34,13 @@ export class AuthService {
 
   async register(name: string, email: string, password: string) {
     const normalized = email.trim().toLowerCase();
-    if (await this.users.exist({ where: { email: normalized } })) {
-      throw new BadRequestException('An account with this email already exists');
-    }
-    const user = await this.users.save(
-      this.users.create({ name: name.trim(), email: normalized, passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS) }),
-    );
+    const taken = () => new BadRequestException('An account with this email already exists');
+    if (await this.users.exist({ where: { email: normalized } })) throw taken();
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const user = await this.users.save(this.users.create({ name: name.trim(), email: normalized, passwordHash })).catch((err) => {
+      // Another sign-up with the same address finished while this one was hashing.
+      throw isUniqueViolation(err) ? taken() : err;
+    });
     return { user, token: await this.issueToken(user) };
   }
 

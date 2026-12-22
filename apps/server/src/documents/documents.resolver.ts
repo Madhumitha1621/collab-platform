@@ -7,6 +7,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { GqlAuthGuard } from '../auth/gql-auth.guard';
 import type { AuthUser, GqlContext } from '../common/gql-context';
 import { Role } from '../common/roles';
+import { Trim } from '../common/trim';
 import { EventsService } from '../events/events.service';
 import { Workspace } from '../workspaces/workspace.entity';
 import { AccessService } from '../workspaces/access.service';
@@ -20,6 +21,7 @@ export class CreateDocumentInput {
   workspaceId: string;
 
   @Field()
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(200)
@@ -33,6 +35,7 @@ export class RenameDocumentInput {
   id: string;
 
   @Field()
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(200)

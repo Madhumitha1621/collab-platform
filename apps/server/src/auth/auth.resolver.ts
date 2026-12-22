@@ -2,6 +2,7 @@ import { UseGuards } from '@nestjs/common';
 import { Args, Context, Field, InputType, Mutation, ObjectType, Query, Resolver } from '@nestjs/graphql';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import type { AuthUser, GqlContext } from '../common/gql-context';
+import { Trim } from '../common/trim';
 import { User } from '../users/user.entity';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -10,12 +11,14 @@ import { GqlAuthGuard } from './gql-auth.guard';
 @InputType()
 export class RegisterInput {
   @Field()
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(100)
   name: string;
 
   @Field()
+  @Trim()
   @IsEmail()
   @MaxLength(320)
   email: string;
@@ -30,6 +33,7 @@ export class RegisterInput {
 @InputType()
 export class LoginInput {
   @Field()
+  @Trim()
   @IsEmail()
   email: string;
 
