@@ -102,4 +102,20 @@ export class DocumentsService {
     this.events.emitAccess({ type: 'document-archived', documentId });
     return saved;
   }
+
+  async unarchive(userId: string, documentId: string): Promise<Document> {
+    const { document } = await this.access.requireDocument(userId, documentId, Role.EDITOR, { allowArchived: true });
+    if (!document.archivedAt) throw new BadRequestException('Document is not archived');
+    document.archivedAt = null;
+    const saved = await this.documents.save(document);
+    this.events.publishDocumentChanged(saved);
+    await this.activity.record({
+      type: WorkspaceEventType.DOCUMENT_UNARCHIVED,
+      workspaceId: saved.workspaceId,
+      actorId: userId,
+      documentId,
+      metadata: { title: saved.title },
+    });
+    return saved;
+  }
 }

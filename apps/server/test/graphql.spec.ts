@@ -155,6 +155,21 @@ describe('GraphQL API: authentication and authorization', () => {
     expect(all.data.documents).toHaveLength(1);
   });
 
+  it('lets editors, but not viewers, bring an archived document back', async () => {
+    const { owner, workspaceId, documentId } = await setupWorkspace(t.app);
+    const viewer = await registerUser(t.app, 'viewer');
+    await addMember(t.app, owner.token, workspaceId, viewer.user.email, 'VIEWER');
+    const unarchive = (token: string) =>
+      gql(t.app, `mutation($id: ID!) { unarchiveDocument(id: $id) { archivedAt } }`, { id: documentId }, token);
+
+    expect((await unarchive(owner.token)).errors?.[0].extensions.code).toBe('BAD_REQUEST');
+    await gql(t.app, `mutation($id: ID!) { archiveDocument(id: $id) { id } }`, { id: documentId }, owner.token);
+    expect((await unarchive(viewer.token)).errors?.[0].extensions.code).toBe('FORBIDDEN');
+    expect((await unarchive(owner.token)).data.unarchiveDocument.archivedAt).toBeNull();
+    const list = await gql(t.app, `query($id: ID!) { documents(workspaceId: $id) { id } }`, { id: workspaceId }, owner.token);
+    expect(list.data.documents).toEqual([{ id: documentId }]);
+  });
+
   it('protects the workspace owner from removal', async () => {
     const { owner, workspaceId } = await setupWorkspace(t.app);
     const res = await gql(

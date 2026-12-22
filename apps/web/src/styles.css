@@ -165,3 +165,8 @@ h3 { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 .versions .inline-form input { min-width: 0; }
 .version-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .version-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+
+/* Archived documents */
+.archived { margin-top: 1.25rem; }
+.archived summary { cursor: pointer; color: var(--muted); margin-bottom: 0.6rem; }
+.archived-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }

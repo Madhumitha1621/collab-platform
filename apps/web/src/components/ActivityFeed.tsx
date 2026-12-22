@@ -25,6 +25,8 @@ function describe(entry: ActivityEntry): string {
       return `renamed “${entry.detail}” to`;
     case 'DOCUMENT_ARCHIVED':
       return 'archived';
+    case 'DOCUMENT_UNARCHIVED':
+      return 'unarchived';
     case 'WORKSPACE_UPDATED':
       return `renamed the workspace to “${entry.detail}”`;
     case 'MEMBER_ADDED':

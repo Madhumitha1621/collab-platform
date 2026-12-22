@@ -21,7 +21,7 @@ export function WorkspacePage() {
   const { workspaceId = '' } = useParams();
   const { user } = useAuth();
   const [workspace, setWorkspace] = useState<WorkspaceDetail | null>(null);
-  const [documents, setDocuments] = useState<DocumentMeta[]>([]);
+  const [allDocuments, setDocuments] = useState<DocumentMeta[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
@@ -35,7 +35,7 @@ export function WorkspacePage() {
       const data = await gql<{ workspace: WorkspaceDetail; documents: DocumentMeta[] }>(
         `query($id: ID!) {
           workspace(id: $id) { id name ownerId myRole members { userId role user { id name email } } }
-          documents(workspaceId: $id) { id workspaceId title updatedAt archivedAt myRole }
+          documents(workspaceId: $id, includeArchived: true) { id workspaceId title updatedAt archivedAt myRole }
         }`,
         { id: workspaceId },
       );
@@ -83,6 +83,8 @@ export function WorkspacePage() {
 
   const canEdit = workspace.myRole !== 'VIEWER';
   const isOwner = workspace.myRole === 'OWNER';
+  const documents = allDocuments.filter((d) => !d.archivedAt);
+  const archived = allDocuments.filter((d) => d.archivedAt);
 
   return (
     <div className="workspace-layout">
@@ -149,6 +151,29 @@ export function WorkspacePage() {
               </li>
             ))}
           </ul>
+        )}
+        {archived.length > 0 && (
+          <details className="archived">
+            <summary>Archived ({archived.length})</summary>
+            <ul className="list">
+              {archived.map((d) => (
+                <li key={d.id}>
+                  <Link to={`/d/${d.id}`}>{d.title}</Link>
+                  <span className="muted small">archived {new Date(d.archivedAt!).toLocaleDateString()}</span>
+                  {canEdit && (
+                    <span className="row-actions">
+                      <button
+                        className="ghost"
+                        onClick={() => void run(() => gql(`mutation($id: ID!) { unarchiveDocument(id: $id) { id } }`, { id: d.id }))}
+                      >
+                        Restore
+                      </button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </section>
 

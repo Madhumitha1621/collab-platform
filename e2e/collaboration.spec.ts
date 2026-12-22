@@ -116,3 +116,21 @@ test('search finds documents and the workspace shows live activity', async ({ br
   await expect(ada.locator('.activity li').first()).toContainText('Ada Owner created Retro notes');
   if (SCREENSHOTS) await ada.screenshot({ path: 'docs/images/workspace.png' });
 });
+
+test('an archived document can be restored with its content', async ({ browser }) => {
+  const team = await seedTeam('Old notes');
+  const ada = await signedInPage(browser, team.owner);
+  const editor = await openDocument(ada, team.documentId);
+  await editor.click();
+  await ada.keyboard.type('Still here');
+  await expect(ada.getByRole('status')).toContainText('All changes saved');
+
+  await ada.goto(`/w/${team.workspaceId}`);
+  ada.once('dialog', (dialog) => void dialog.accept());
+  await ada.getByRole('button', { name: 'Archive' }).click();
+  await ada.getByText('Archived (1)').click();
+  await ada.locator('.archived').getByRole('link', { name: 'Old notes' }).click();
+  await ada.getByRole('button', { name: 'Restore document' }).click();
+  await expect(ada.locator('.tiptap')).toContainText('Still here');
+  await expect(ada.getByRole('status')).toContainText('All changes saved');
+});

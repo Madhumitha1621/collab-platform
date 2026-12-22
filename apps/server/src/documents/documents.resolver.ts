@@ -103,6 +103,11 @@ export class DocumentsResolver {
     return this.documentsService.archive(user.id, id);
   }
 
+  @Mutation(() => Document, { description: 'Makes an archived document editable again.' })
+  unarchiveDocument(@CurrentUser() user: AuthUser, @Args('id', { type: () => ID }) id: string) {
+    return this.documentsService.unarchive(user.id, id);
+  }
+
   @Subscription(() => Document, {
     filter: async function (this: DocumentsResolver, payload, variables, context: GqlContext) {
       if (!(await this.auth.isSessionActive(context.user!.sessionId))) return false;
