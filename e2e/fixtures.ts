@@ -90,4 +90,9 @@ export async function placeCursorAtEndOfLastListItem(editor: Locator) {
     });
     tiptap.chain().focus().setTextSelection(end).run();
   });
+  // TipTap moves focus on the next animation frame; keys pressed before that are lost.
+  await expect(editor).toBeFocused();
+  await expect
+    .poll(() => editor.evaluate((dom) => dom.contains(getSelection()!.anchorNode) && getSelection()!.anchorNode!.parentElement!.closest('li') !== null))
+    .toBe(true);
 }
