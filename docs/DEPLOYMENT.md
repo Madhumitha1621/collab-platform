@@ -35,6 +35,7 @@ Only the web container publishes a port; PostgreSQL and Redis stay on the intern
 | `PUBLIC_URL` | yes | The URL users open. Used for CORS and invitation links |
 | `SMTP_URL` | for email | e.g. `smtps://user:pass@smtp.example.com:465`. Without it, no invitation emails are sent |
 | `MAIL_FROM` | no | Sender address for invitations |
+| `TRUST_PROXY_HOPS` | with TLS proxy | Proxies in front of the API: 1 (default) for the bundled nginx, 2 with a TLS proxy in front of it. Sign-in throttling uses the client address |
 | `WEB_PORT` | no | Host port for the web container (default 8080) |
 
 Every server variable from `apps/server/.env.example` (flush interval, rate limits, snapshot

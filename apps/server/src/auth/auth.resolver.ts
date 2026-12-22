@@ -1,7 +1,7 @@
 import { UseGuards } from '@nestjs/common';
-import { Args, Field, InputType, Mutation, ObjectType, Query, Resolver } from '@nestjs/graphql';
+import { Args, Context, Field, InputType, Mutation, ObjectType, Query, Resolver } from '@nestjs/graphql';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
-import type { AuthUser } from '../common/gql-context';
+import type { AuthUser, GqlContext } from '../common/gql-context';
 import { User } from '../users/user.entity';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
@@ -70,8 +70,8 @@ export class AuthResolver {
   }
 
   @Mutation(() => AuthPayload)
-  login(@Args('input') input: LoginInput) {
-    return this.auth.login(input.email, input.password);
+  login(@Args('input') input: LoginInput, @Context() context: GqlContext) {
+    return this.auth.login(input.email, input.password, context.req?.ip ?? 'unknown');
   }
 
   @Mutation(() => Boolean)

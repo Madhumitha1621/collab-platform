@@ -20,6 +20,13 @@ export function appConfig() {
     databaseUrl: required('DATABASE_URL'),
     jwtSecret: required('JWT_SECRET'),
     jwtExpiresInSeconds: int('JWT_EXPIRES_IN_SECONDS', 86400),
+    /** Number of reverse proxies in front of the API; needed to see real client addresses. */
+    trustProxyHops: int('TRUST_PROXY_HOPS', 0),
+    login: {
+      windowSeconds: int('LOGIN_WINDOW_SECONDS', 900),
+      maxFailuresPerAccount: int('LOGIN_MAX_FAILURES_PER_ACCOUNT', 10),
+      maxFailuresPerAddress: int('LOGIN_MAX_FAILURES_PER_ADDRESS', 100),
+    },
     /** When set, collaboration, subscriptions and access events fan out across instances via Redis. */
     redisUrl: process.env.REDIS_URL || undefined,
     redisPrefix: process.env.REDIS_PREFIX || 'collab',
