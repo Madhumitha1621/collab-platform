@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { ApiError, gql, subscribe, type DocumentMeta, type Member, type Role, type Workspace } from '../api';
 import { useAuth } from '../auth';
 import { ActivityFeed } from '../components/ActivityFeed';
+import { Avatar, colorFor } from '../components/Avatar';
+import { useDocumentTitle } from '../theme';
 
 interface WorkspaceDetail extends Workspace {
   members: Member[];
@@ -29,6 +31,8 @@ export function WorkspacePage() {
   const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [activityVersion, setActivityVersion] = useState(0);
+
+  useDocumentTitle(workspace?.name);
 
   const load = useCallback(async () => {
     try {
@@ -183,10 +187,13 @@ export function WorkspacePage() {
         <ul className="members">
           {workspace.members.map((m) => (
             <li key={m.userId}>
-              <div>
-                <strong>{m.user.name}</strong>
-                {m.userId === user?.id && <span className="muted"> (you)</span>}
-                <div className="muted small">{m.user.email}</div>
+              <div className="person">
+                <Avatar name={m.user.name} color={colorFor(m.userId)} />
+                <div>
+                  <strong>{m.user.name}</strong>
+                  {m.userId === user?.id && <span className="muted"> (you)</span>}
+                  <div className="muted small">{m.user.email}</div>
+                </div>
               </div>
               {isOwner && m.userId !== workspace.ownerId ? (
                 <span className="row-actions">

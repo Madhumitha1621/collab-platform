@@ -1,11 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { gql, type Workspace } from '../api';
+import { useDocumentTitle } from '../theme';
 
 export function WorkspacesPage() {
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+
+  useDocumentTitle('Workspaces');
 
   const load = () =>
     gql<{ myWorkspaces: Workspace[] }>(`query { myWorkspaces { id name ownerId myRole } }`)
