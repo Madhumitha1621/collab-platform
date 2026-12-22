@@ -42,6 +42,15 @@ export function DocumentPage() {
     );
   }, [documentId]);
 
+  async function unarchive() {
+    try {
+      await gql(`mutation($id: ID!) { unarchiveDocument(id: $id) { id } }`, { id: documentId });
+      setMeta((prev) => prev && { ...prev, archivedAt: null });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   if (error) return <p className="error pad">{error}</p>;
   if (!meta || !user || !token) return <p className="muted pad">Loading…</p>;
 
@@ -52,7 +61,10 @@ export function DocumentPage() {
       </p>
       <h1>{meta.title}</h1>
       {meta.archivedAt ? (
-        <p className="banner">This document is archived and can no longer be edited.</p>
+        <div className="banner archived-banner">
+          <span>This document is archived and can't be edited.</span>
+          {meta.myRole !== 'VIEWER' && <button onClick={() => void unarchive()}>Restore document</button>}
+        </div>
       ) : (
         <div className="doc-layout">
           <CollaborationSession documentId={documentId} user={user} token={token} />
