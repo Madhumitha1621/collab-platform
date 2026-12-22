@@ -172,6 +172,23 @@ describe('Collaboration server (Yjs over Hocuspocus)', () => {
     expect(await storedText(documentId)).toBe('one two three');
   });
 
+  it('reconnects a rate-limited client without losing its edits', async () => {
+    const { owner, documentId } = await setupWorkspace(t.app);
+    const a = open(t.collabUrl, documentId, owner.token);
+    const b = open(t.collabUrl, documentId, owner.token);
+    await Promise.all([waitSynced(a), waitSynced(b)]);
+
+    // One message per insert: well over the 200 per second allowed.
+    for (let i = 0; i < 300; i++) a.text.insert(a.text.length, `${i} `);
+    const expected = a.text.toString();
+    await waitFor(() => a.closeCodes.length > 0, 5000, 'rate limit closes the connection');
+    await waitFor(() => b.text.toString() === expected, 8000, 'every edit arrives after reconnecting');
+    await waitFor(async () => (await storedText(documentId)) === expected, 5000, 'every edit is stored');
+
+    a.text.insert(0, 'later ');
+    await waitFor(() => b.text.toString().startsWith('later '), 5000, 'the client keeps syncing');
+  });
+
   it('closes live sessions when a member is removed', async () => {
     const { owner, workspaceId, documentId } = await setupWorkspace(t.app);
     const member = await registerUser(t.app, 'member');
