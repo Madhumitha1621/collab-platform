@@ -5,6 +5,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { GqlAuthGuard } from '../auth/gql-auth.guard';
 import type { AuthUser } from '../common/gql-context';
 import { Role } from '../common/roles';
+import { Trim } from '../common/trim';
 import { Workspace } from '../workspaces/workspace.entity';
 import { invitationStatus, InvitationsService } from './invitations.service';
 import type { WorkspaceInvitation } from './workspace-invitation.entity';
@@ -49,6 +50,7 @@ export class SendWorkspaceInvitationInput {
   workspaceId: string;
 
   @Field()
+  @Trim()
   @IsEmail()
   email: string;
 

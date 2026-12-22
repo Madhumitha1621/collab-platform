@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { isUniqueViolation } from '../common/db-errors';
 import { assertUuid } from '../common/ids';
 import { Role } from '../common/roles';
 import { ActivityService } from '../activity/activity.service';
@@ -70,10 +71,10 @@ export class WorkspacesService {
     const { workspace } = await this.access.requireWorkspace(actorId, workspaceId, Role.OWNER);
     const user = await this.users.findOne({ where: { email: email.trim().toLowerCase() } });
     if (!user) throw new NotFoundException('No registered user has that email address');
-    if (await this.members.exist({ where: { workspaceId, userId: user.id } })) {
-      throw new BadRequestException('User is already a member of this workspace');
-    }
-    await this.members.insert({ workspaceId, userId: user.id, role });
+    // The primary key decides, so two simultaneous requests can't both add the member.
+    await this.members.insert({ workspaceId, userId: user.id, role }).catch((err) => {
+      throw isUniqueViolation(err) ? new BadRequestException('User is already a member of this workspace') : err;
+    });
     await this.activity.record({
       type: WorkspaceEventType.MEMBER_ADDED,
       workspaceId,

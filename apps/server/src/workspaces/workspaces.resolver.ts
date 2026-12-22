@@ -5,6 +5,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { GqlAuthGuard } from '../auth/gql-auth.guard';
 import type { AuthUser, GqlContext } from '../common/gql-context';
 import { Role } from '../common/roles';
+import { Trim } from '../common/trim';
 import { EventsService } from '../events/events.service';
 import { WorkspaceEvent } from '../events/workspace-event.model';
 import { AccessService } from './access.service';
@@ -15,6 +16,7 @@ import { WorkspacesService } from './workspaces.service';
 @InputType()
 export class CreateWorkspaceInput {
   @Field()
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -28,6 +30,7 @@ export class UpdateWorkspaceInput {
   id: string;
 
   @Field()
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -41,6 +44,7 @@ export class InviteWorkspaceMemberInput {
   workspaceId: string;
 
   @Field()
+  @Trim()
   @IsEmail()
   email: string;
 
