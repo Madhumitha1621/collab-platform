@@ -1,6 +1,7 @@
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
+import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState } from 'react';
@@ -9,6 +10,8 @@ import * as Y from 'yjs';
 import { COLLAB_URL, gql, subscribe, type DocumentMeta, type User } from '../api';
 import { useAuth } from '../auth';
 import { Avatar, colorFor } from '../components/Avatar';
+import { DocumentTitle } from '../components/DocumentTitle';
+import { EditorToolbar } from '../components/EditorToolbar';
 import { VersionsPanel } from '../components/VersionsPanel';
 import { useDocumentTitle } from '../theme';
 
@@ -16,16 +19,20 @@ function fromBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
 }
 
+interface OpenDocument extends DocumentMeta {
+  workspaceName: string;
+}
+
 export function DocumentPage() {
   const { documentId = '' } = useParams();
   const { user, token } = useAuth();
-  const [meta, setMeta] = useState<DocumentMeta | null>(null);
+  const [meta, setMeta] = useState<OpenDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   useDocumentTitle(meta?.title);
 
   useEffect(() => {
-    gql<{ document: DocumentMeta }>(
-      `query($id: ID!) { document(id: $id) { id workspaceId title updatedAt archivedAt myRole } }`,
+    gql<{ document: OpenDocument }>(
+      `query($id: ID!) { document(id: $id) { id workspaceId title updatedAt archivedAt myRole workspaceName } }`,
       { id: documentId },
     )
       .then((d) => setMeta(d.document))
@@ -52,9 +59,14 @@ export function DocumentPage() {
   return (
     <section className="doc-page">
       <p className="crumbs">
-        <Link to={`/w/${meta.workspaceId}`}>← Back to workspace</Link>
+        <Link to={`/w/${meta.workspaceId}`}>{meta.workspaceName}</Link>
       </p>
-      <h1>{meta.title}</h1>
+      <DocumentTitle
+        documentId={documentId}
+        title={meta.title}
+        canEdit={meta.myRole !== 'VIEWER' && !meta.archivedAt}
+        onRenamed={(title) => setMeta((prev) => prev && { ...prev, title })}
+      />
       {meta.archivedAt ? (
         <div className="banner archived-banner">
           <span>This document is archived and can't be edited.</span>
@@ -118,6 +130,7 @@ function CollaborativeEditor({ session, user }: { session: Session; user: User }
       extensions: [
         // Yjs provides collaborative undo/redo; the built-in history would undo other people's edits.
         StarterKit.configure({ undoRedo: false, link: { openOnClick: false } }),
+        Placeholder.configure({ placeholder: 'Start writing. Anyone with access sees it as you type.' }),
         Collaboration.configure({ document: ydoc }),
         CollaborationCaret.configure({ provider, user: { name: user.name, color: colorFor(user.id) } }),
       ],
@@ -223,10 +236,23 @@ function CollaborativeEditor({ session, user }: { session: Session; user: User }
           ))}
         </ul>
       </div>
-      {editor && canEdit && <Toolbar editor={editor} />}
+      {editor && canEdit && <EditorToolbar editor={editor} />}
       {!synced && <p className="muted">Loading document…</p>}
       <EditorContent editor={editor} className={`editor ${synced ? '' : 'hidden'}`} />
+      {editor && synced && <WordCount editor={editor} />}
     </div>
+  );
+}
+
+function WordCount({ editor }: { editor: Editor }) {
+  const words = useEditorState({
+    editor,
+    selector: ({ editor: e }) => e.getText({ blockSeparator: ' ' }).match(/\S+/g)?.length ?? 0,
+  });
+  return (
+    <p className="muted small word-count">
+      {words.toLocaleString()} {words === 1 ? 'word' : 'words'}
+    </p>
   );
 }
 
@@ -255,53 +281,5 @@ function StatusPill(props: { connection: ConnectionStatus; synced: boolean; save
       {text}
       {props.readOnly && <span className="badge">view only</span>}
     </span>
-  );
-}
-
-function Toolbar({ editor }: { editor: Editor }) {
-  const state = useEditorState({
-    editor,
-    selector: ({ editor: e }) => ({
-      h1: e.isActive('heading', { level: 1 }),
-      h2: e.isActive('heading', { level: 2 }),
-      bold: e.isActive('bold'),
-      italic: e.isActive('italic'),
-      bullet: e.isActive('bulletList'),
-      ordered: e.isActive('orderedList'),
-      link: e.isActive('link'),
-      canUndo: e.can().undo(),
-      canRedo: e.can().redo(),
-    }),
-  });
-  const chain = () => editor.chain().focus();
-  const button = (label: string, active: boolean, run: () => void, disabled = false) => (
-    <button
-      type="button"
-      className={active ? 'tool active' : 'tool'}
-      aria-pressed={active}
-      // Keep focus (and the selection) in the editor so the next keystroke isn't lost.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={run}
-      disabled={disabled}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div className="toolbar" role="toolbar" aria-label="Formatting">
-      {button('H1', state.h1, () => chain().toggleHeading({ level: 1 }).run())}
-      {button('H2', state.h2, () => chain().toggleHeading({ level: 2 }).run())}
-      {button('B', state.bold, () => chain().toggleBold().run())}
-      {button('I', state.italic, () => chain().toggleItalic().run())}
-      {button('• List', state.bullet, () => chain().toggleBulletList().run())}
-      {button('1. List', state.ordered, () => chain().toggleOrderedList().run())}
-      {button('Link', state.link, () => {
-        if (state.link) return chain().unsetLink().run();
-        const href = window.prompt('Link URL');
-        if (href && /^(https?:|mailto:)/i.test(href)) chain().setLink({ href }).run();
-      })}
-      {button('Undo', false, () => chain().undo().run(), !state.canUndo)}
-      {button('Redo', false, () => chain().redo().run(), !state.canRedo)}
-    </div>
   );
 }
