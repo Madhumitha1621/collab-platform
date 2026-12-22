@@ -195,12 +195,10 @@ export class CollaborationService implements OnApplicationBootstrap, OnApplicati
         if (!window || now - window.windowStart >= 1000) {
           this.messageWindows.set(connection, { windowStart: now, count: 1 });
         } else if (++window.count > this.config.maxMessagesPerSecond) {
-          this.stats.rejectedMessages++;
-          throw Object.assign(new CollabError('rate-limited'), { code: 4429 });
+          this.rejectMessage(connection, 4429, 'rate-limited');
         }
         if (update.byteLength > this.config.maxMessageBytes) {
-          this.stats.rejectedMessages++;
-          throw Object.assign(new CollabError('message-too-large'), { code: 4413 });
+          this.rejectMessage(connection, 4413, 'message-too-large');
         }
       },
 
@@ -225,6 +223,17 @@ export class CollaborationService implements OnApplicationBootstrap, OnApplicati
         await this.persistence.flush(documentName);
       },
     };
+  }
+
+  /**
+   * Refuses a message by closing the whole socket. Throwing alone makes Hocuspocus close only the
+   * document, which clients don't recover from: they would stay open but silently stop syncing.
+   * A closed socket reconnects, and the Yjs handshake then re-sends whatever the server missed.
+   */
+  private rejectMessage(connection: Connection, code: number, reason: string): never {
+    this.stats.rejectedMessages++;
+    connection.webSocket.close(code, reason);
+    throw Object.assign(new CollabError(reason), { code });
   }
 
   private broadcastPersistence(documentId: string, status: PersistenceStatus) {
