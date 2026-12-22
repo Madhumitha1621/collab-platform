@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { gql, subscribe, type DocumentMeta, type Member, type Role, type Workspace } from '../api';
+import { ApiError, gql, subscribe, type DocumentMeta, type Member, type Role, type Workspace } from '../api';
 import { useAuth } from '../auth';
 import { ActivityFeed } from '../components/ActivityFeed';
 
@@ -51,7 +51,8 @@ export function WorkspacePage() {
       }
     } catch (err) {
       setError((err as Error).message);
-      setWorkspace(null);
+      // Losing access clears the page; a failed background refresh keeps what's already shown.
+      if (['NOT_FOUND', 'FORBIDDEN'].includes((err as ApiError).code)) setWorkspace(null);
     }
   }, [workspaceId]);
 

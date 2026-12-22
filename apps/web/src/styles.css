@@ -170,3 +170,5 @@ h3 { font-size: 0.95rem; margin: 1.25rem 0 0.5rem; }
 .archived { margin-top: 1.25rem; }
 .archived summary { cursor: pointer; color: var(--muted); margin-bottom: 0.6rem; }
 .archived-banner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+
+.notice-card { max-width: 420px; margin: 3rem auto; }
